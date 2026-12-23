@@ -1,0 +1,12 @@
+{
+  "name": "sprout-savings",
+  "version": "1.0.0",
+  "description": "A kid-friendly, offline-first investment learning app with compound growth set by a grown-up.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --no-warnings=ExperimentalWarning server.js",
+    "test": "node --test test/*.test.js"
+  }
+}

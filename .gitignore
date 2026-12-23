@@ -1,0 +1,15 @@
+# Local database (personal data)
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets and certificates
+.env
+.env.*
+*.pem
+*.key
+
+node_modules/
+.DS_Store
+*.log
