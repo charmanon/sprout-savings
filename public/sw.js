@@ -1,6 +1,6 @@
 // Service worker: keeps the whole app available offline.
 // Bump VERSION whenever you change files in /public so devices pick up the update.
-const VERSION = 'sprout-v1';
+const VERSION = 'sprout-v2';
 const SHELL = [
   './',
   'index.html',
@@ -14,6 +14,7 @@ const SHELL = [
   'js/growth.js',
   'js/chart.js',
   'js/sync.js',
+  'js/config.js',
   'js/sha256.js',
 ];
 

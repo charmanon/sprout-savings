@@ -270,3 +270,5 @@ legend { font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; }
 .confetti span { position: absolute; top: -40px; animation: fall 1.8s ease-in forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.family-code { padding: 12px; border-radius: 12px; border: 2px dashed var(--primary); text-align: center; font-size: 1.05rem; overflow-wrap: anywhere; user-select: all; }

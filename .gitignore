@@ -13,3 +13,7 @@ data/
 node_modules/
 .DS_Store
 *.log
+
+# Cloudflare local state
+.wrangler/
+.dev.vars*

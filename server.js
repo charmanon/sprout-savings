@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { TABLES, clean } from './shared/records.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -79,32 +80,6 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_settings_seq ON settings (seq);
 `);
 
-// Column definitions + validators for each synced table.
-const str = (max) => (v) => (typeof v === 'string' && v.length <= max ? v : undefined);
-const num = (min, max) => (v) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : undefined);
-const int = (v) => (Number.isInteger(v) && v >= 0 ? v : undefined);
-const bool = (v) => (v ? 1 : 0);
-const oneOf = (...opts) => (v) => (opts.includes(v) ? v : undefined);
-
-const TABLES = {
-  kids: {
-    id: str(64), name: str(40), avatar: str(16), color: str(16), goalName: str(60),
-    goalAmount: num(0, 1e9), createdAt: int, updatedAt: int, deleted: bool,
-  },
-  transactions: {
-    id: str(64), kidId: str(64), type: oneOf('deposit', 'withdraw'), amount: num(0.01, 1e9),
-    note: str(80), at: int, updatedAt: int, deleted: bool,
-  },
-  rates: {
-    id: str(64), rate: num(-99, 1000), period: oneOf('minute', 'hour', 'day', 'week', 'month', 'year'),
-    effectiveAt: int, updatedAt: int, deleted: bool,
-  },
-  settings: {
-    id: str(40), value: (v) => { const s = JSON.stringify(v ?? null); return s.length <= 2000 ? s : undefined; },
-    updatedAt: int,
-  },
-};
-
 const stmts = {};
 for (const [table, cols] of Object.entries(TABLES)) {
   const names = Object.keys(cols);
@@ -119,17 +94,6 @@ for (const [table, cols] of Object.entries(TABLES)) {
 }
 const nextSeq = db.prepare(`UPDATE meta SET value = value + 1 WHERE key = 'seq' RETURNING value`);
 const currentSeq = db.prepare(`SELECT value FROM meta WHERE key = 'seq'`);
-
-function clean(table, rec) {
-  if (!rec || typeof rec !== 'object') return null;
-  const out = {};
-  for (const [col, check] of Object.entries(TABLES[table])) {
-    const v = check(rec[col]);
-    if (v === undefined) return null;
-    out[col] = v;
-  }
-  return out;
-}
 
 // Last-write-wins merge. Every accepted row gets a new server sequence number,
 // so clients can ask "what changed since seq N?".

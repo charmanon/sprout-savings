@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sprout-sync",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Web pages allowed to use this API (comma-separated).
+  "vars": { "ALLOWED_ORIGINS": "https://charmanon.github.io" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "sprout-sync", "database_id": "073f5ad0-ac9e-4fe9-99aa-e2a3fc06e3c9", "migrations_dir": "migrations" }
+  ],
+  // At most 5 new families per minute from one address.
+  "ratelimits": [
+    { "name": "CREATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }
+  ]
+}

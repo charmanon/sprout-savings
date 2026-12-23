@@ -117,6 +117,36 @@ export const db = {
     return changed;
   },
 
+  /**
+   * Connect this device to a family. Without `seq` the family is new, so every
+   * record here is marked for upload.
+   */
+  async linkFamily(code, seq) {
+    const d = await open();
+    const tx = d.transaction([...STORES, 'meta'], 'readwrite');
+    if (seq === undefined) {
+      for (const s of STORES) {
+        const os = tx.objectStore(s);
+        for (const rec of await wrap(os.getAll())) if (rec.updatedAt > 0) os.put({ ...rec, _dirty: 1 });
+      }
+    }
+    tx.objectStore('meta').put(code, 'familyCode');
+    tx.objectStore('meta').put(seq || 0, 'lastSeq');
+    await done(tx);
+  },
+
+  /** Swap this device's records for the ones given (plus the defaults they don't cover). */
+  async replaceAll(data) {
+    const d = await open();
+    const tx = d.transaction(STORES, 'readwrite');
+    for (const s of STORES) {
+      const os = tx.objectStore(s);
+      os.clear();
+      for (const rec of [...(DEFAULTS[s] || []), ...(data[s] || [])]) os.put({ ...rec, _dirty: 0 });
+    }
+    await done(tx);
+  },
+
   /** Replace everything (used by "restore backup"). Records are marked dirty so they upload. */
   async importAll(data) {
     const d = await open();

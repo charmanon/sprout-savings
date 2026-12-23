@@ -2,7 +2,8 @@ import { db } from './db.js';
 import { hashPin } from './sha256.js';
 import { simulate, project, currentRate, activeRates, ticksToGoal, PERIODS } from './growth.js';
 import { renderChart, timeFormatter } from './chart.js';
-import { createSync } from './sync.js';
+import { createSync, normalizeCode } from './sync.js';
+import { CLOUD_URL } from './config.js';
 
 const AVATARS = ['🦊', '🐼', '🐸', '🦁', '🐯', '🐨', '🐙', '🦄', '🐢', '🐝', '🐧', '🐶', '🐱', '🐰', '🦖', '🚀'];
 const COLORS = ['#ffd6a5', '#caffbf', '#9bf6ff', '#bdb2ff', '#ffc6ff', '#fdffb6', '#ffadad', '#a0c4ff'];
@@ -20,7 +21,7 @@ const app = document.getElementById('app');
 const state = {
   kids: [], txns: [], rates: [], settings: {},
   view: 'home', kidId: null, admin: false,
-  sync: 'idle', lastSyncAt: 0,
+  sync: 'idle', lastSyncAt: 0, familyCode: null,
   wait: 12, chartView: 'chart',
   tip: Math.floor(Math.random() * TIPS.length),
 };
@@ -67,6 +68,7 @@ async function load() {
   state.rates = rates;
   state.settings = Object.fromEntries(settings.map((s) => [s.id, s.value]));
   state.lastSyncAt = await db.getMeta('lastSyncAt', 0);
+  state.familyCode = await db.getMeta('familyCode', null);
   if (state.kidId && !kid()) { state.kidId = null; if (state.view === 'kid') state.view = 'home'; }
 }
 
@@ -87,6 +89,7 @@ function syncLabel() {
   return {
     idle: ['☁️', 'Checking…'], syncing: ['🔄', 'Saving…'], synced: ['✅', 'Saved & synced'],
     offline: ['📴', 'Offline — saved on this device'], 'no-server': ['💾', 'Saved on this device'],
+    'bad-code': ['⚠️', 'Family code not recognised'],
   }[state.sync] || ['💾', 'Saved on this device'];
 }
 
@@ -358,10 +361,8 @@ function renderAdmin() {
 
       <section class="card">
         <h2>☁️ Data & sync</h2>
-        <p>Everything is saved on this device first, so the app works offline. When the server is reachable, changes sync to its database automatically.</p>
-        <p class="muted small">Last synced: ${lastSync}</p>
+        ${syncSection(lastSync)}
         <div class="btn-row">
-          <button class="btn" data-action="sync-now">🔄 Sync now</button>
           <button class="btn" data-action="export">⬇️ Download backup</button>
           <label class="btn">⬆️ Restore backup<input type="file" accept="application/json" id="import-file" hidden></label>
         </div>
@@ -397,6 +398,24 @@ function renderAdmin() {
       toast('Backup restored.');
     } catch { toast('That file is not a Sprout backup.'); }
   });
+}
+
+function syncSection(lastSync) {
+  const syncNow = `<p class="muted small">Last synced: ${lastSync}</p>
+    <div class="btn-row"><button class="btn" data-action="sync-now">🔄 Sync now</button>`;
+  if (state.familyCode) {
+    return `<p>Sync is on. To add another device, open Sprout there, choose “I have a family code” and enter:</p>
+      <p class="family-code"><code>${esc(state.familyCode)}</code></p>
+      <p class="warn small">Keep this code private and somewhere safe. Anyone who has it can see and change your savers, and it can't be recovered if you lose it.</p>
+      ${syncNow}<button class="btn" data-action="copy-code">📋 Copy code</button>
+      <button class="btn" data-action="leave-family">Turn off sync here</button></div>`;
+  }
+  if (CLOUD_URL) {
+    return `<p>Everything is saved only on this device. Turn on sync to share your savers between devices. Their names, entries and settings are then also stored online, behind a private family code.</p>
+      <div class="btn-row"><button class="btn primary" data-action="start-family">☁️ Turn on sync</button>
+      <button class="btn" data-action="join-family">I have a family code</button></div>`;
+  }
+  return `<p>Everything is saved on this device first, so the app works offline. When the server is reachable, changes sync to its database automatically.</p>${syncNow}</div>`;
 }
 
 // ---------- modals ----------
@@ -506,6 +525,44 @@ function unlockAdmin(then) {
   });
 }
 
+async function startFamily() {
+  try {
+    await sync.startFamily();
+    await load(); render();
+    toast('Sync is on! ☁️');
+  } catch { toast('Could not turn on sync. Please try again in a minute.'); }
+}
+
+function joinModal() {
+  const m = openModal(`
+    <h2>☁️ Join your family</h2>
+    <p class="muted">Enter the family code from your other device.</p>
+    ${state.kids.length ? '<p class="warn">The savers on this device will be <b>replaced</b> by your family\'s. Download a backup first if you want to keep them.</p>' : ''}
+    <form id="join-form">
+      <input name="code" class="note" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" aria-label="Family code" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <div class="btn-row">
+        <button type="button" class="btn" data-action="close-modal">Cancel</button>
+        <button type="submit" class="btn primary">Join</button>
+      </div>
+    </form>`);
+  m.querySelector('#join-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = normalizeCode(new FormData(e.target).get('code'));
+    if (!code) return toast('A family code has 24 letters and numbers.');
+    const button = e.target.querySelector('[type="submit"]');
+    button.disabled = true;
+    try {
+      await sync.joinFamily(code);
+      closeModal();
+      await load(); render();
+      toast('This device is now in sync! ☁️');
+    } catch (err) {
+      button.disabled = false;
+      toast(err.status === 401 ? 'That code was not recognised.' : 'Could not reach the server. Please try again.');
+    }
+  });
+}
+
 function changePin() {
   pinModal({
     title: 'New PIN', subtitle: 'Choose a new 4-digit PIN',
@@ -601,6 +658,14 @@ document.addEventListener('click', async (e) => {
     case 'edit-kid': kidModal(state.kids.find((k) => k.id === id)); break;
     case 'change-pin': changePin(); break;
     case 'sync-now': await sync.syncNow(); await load(); render(); toast(state.sync === 'synced' ? 'All synced! ✅' : 'Could not reach the server. Your data is safe on this device.'); break;
+    case 'start-family': btn.disabled = true; await startFamily(); btn.disabled = false; break;
+    case 'join-family': joinModal(); break;
+    case 'copy-code':
+      try { await navigator.clipboard.writeText(state.familyCode); toast('Code copied.'); } catch { toast('Could not copy. Please write the code down.'); }
+      break;
+    case 'leave-family':
+      if (confirm('Turn off sync on this device? Your savers stay here. Save the family code first if you want to reconnect later.')) { await sync.leaveFamily(); await load(); render(); toast('Sync is off on this device.'); }
+      break;
     case 'next-tip': state.tip++; render(); break;
     case 'chart-view': state.chartView = btn.dataset.v; render(); break;
     case 'delete-tx': {
