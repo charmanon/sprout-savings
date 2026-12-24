@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <circle cx="128" cy="128" r="124" fill="#ffd166"/>
+  <circle cx="128" cy="128" r="112" fill="#1f9d55"/>
+  <!-- sprout on the roof -->
+  <path d="M128 76 V48" stroke="#e9ffe9" stroke-width="7" stroke-linecap="round"/>
+  <path d="M128 58 C106 58 93 45 91 28 C113 28 126 40 128 58Z" fill="#b7f5c4"/>
+  <path d="M128 52 C150 52 163 39 165 22 C143 22 130 34 128 52Z" fill="#e9ffe9"/>
+  <!-- bank -->
+  <path d="M128 72 L204 114 H52 Z" fill="#ffffff"/>
+  <path d="M128 109 C108 96 116 84 128 92 C140 84 148 96 128 109Z" fill="#e5566d"/>
+  <rect x="60" y="120" width="136" height="10" rx="3" fill="#ffd166"/>
+  <g fill="#ffffff">
+    <rect x="68" y="134" width="18" height="46" rx="4"/>
+    <rect x="170" y="134" width="18" height="46" rx="4"/>
+    <rect x="58" y="184" width="140" height="11" rx="4"/>
+    <rect x="68" y="199" width="120" height="10" rx="4"/>
+  </g>
+  <text x="128" y="172" font-family="Arial Rounded MT Bold, Arial, sans-serif" font-size="44" font-weight="700" text-anchor="middle" fill="#ffd166">AC</text>
+</svg>

@@ -1,12 +1,13 @@
 // Service worker: keeps the whole app available offline.
 // Bump VERSION whenever you change files in /public so devices pick up the update.
-const VERSION = 'sprout-v2';
+const VERSION = 'sprout-v3';
 const SHELL = [
   './',
   'index.html',
   'styles.css',
   'manifest.webmanifest',
   'icons/icon.svg',
+  'icons/auntie-cheech.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'js/app.js',
